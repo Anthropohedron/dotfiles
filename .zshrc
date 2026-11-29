@@ -291,6 +291,7 @@ then
 	initwd "$DIRSTACKINIT"
 	unset DIRSTACKINIT
 fi
+unset XGEOM
 
 if test -r "$INIT_NVM" && source "$INIT_NVM"
 then
