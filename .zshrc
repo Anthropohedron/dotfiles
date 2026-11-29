@@ -183,7 +183,11 @@ then
 	set -A customhooktypes $customhooktypes initwd
 fi
 function initwd () {
-	test $# -eq 1 -a -n "$1" || return 1
+	if test $# -ne 1 -o -z "$1"
+	then
+		echo "Usage: initwd <wd>" >&2
+		return 1
+	fi
 	if test -e "$dirstacks/stack_$1"
 	then
 		cat "$dirstacks/stack_$1" | readwd
@@ -218,7 +222,8 @@ function edwd () {
 	fi
 	rm -f $tmpf 2>/dev/null
 }
-function internal_loadwd_handleChoice () {
+function _internal_loadwd_handleChoice () {
+	local execute="${LOADWDEXEC:-"readwd <"}"
 	local count=$(lswd | wc -l)
 	local choice="$1"
 	local show=false
@@ -255,14 +260,13 @@ function internal_loadwd_handleChoice () {
 		return 0
 	else
 		file="$(lswd | tail -n +$choice | head -1)"
-		readwd < "$file"
+		$execute "$file"
 		return 1
 	fi
 }
 function loadwd () {
 	local choice=${1:-"invalid"}
-	#echo ""
-	while internal_loadwd_handleChoice "$choice" && read 'choice?Load: '
+	while _internal_loadwd_handleChoice "$choice" && read 'choice?Load: '
 	do
 	done
 }
@@ -733,6 +737,29 @@ then
 		DISPLAY=$(echo $DISPLAY | sed 's,^.*/com\.apple\.launchd[^:]*:,:,')
 		export DISPLAY
 	fi
+	function _internal_xtwd_dirstackinit () {
+		local len=$(printf '%s/stack__' "$dirstacks" | wc -c)
+		export DIRSTACKINIT="$(printf '%s' "$1" | cut -c"$len"-)"
+	}
+	function xtwd () {
+		if test x"$1" = x-h -o $# -gt 1
+		then
+			echo "Usage: xtwd [wd]" >&2
+			return 1
+		elif test $# -eq 1
+		then
+			export DIRSTACKINIT="$1"
+		else
+			LOADWDEXEC=_internal_xtwd_dirstackinit loadwd "$1"
+		fi
+		if test -z "$DIRSTACKINIT"
+		then
+			unset DIRSTACKINIT
+			return 0
+		fi
+		(cd; xterm $(xgeom) &)
+		unset DIRSTACKINIT
+	}
 	function xrdbm () {
 		platfile Xresources | xargs -r -L 1 xrdb -merge
 	}
